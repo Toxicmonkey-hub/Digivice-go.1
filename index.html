@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Digivice GO</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial;
+      background: #0b0f1a;
+      color: #00ffcc;
+    }
+
+    #map { height: 60vh; }
+
+    #ui {
+      padding: 10px;
+      text-align: center;
+    }
+
+    button {
+      padding: 10px;
+      margin: 5px;
+      background: #00ffcc;
+      border: none;
+      font-size: 14px;
+    }
+
+    #log {
+      margin-top: 10px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<div id="ui">
+  <h3>📱 Digivice GO</h3>
+  <button onclick="scan()">🔍 Scan</button>
+  <button onclick="showCollection()">📦 Collection</button>
+  <button onclick="showStats()">🧍 Stats</button>
+  <div id="log">Loading...</div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+// ---------- PLAYER DATA ----------
+let player = JSON.parse(localStorage.getItem("player")) || {
+  xp: 0,
+  level: 1,
+  balls: 5
+};
+
+let collection = JSON.parse(localStorage.getItem("collection")) || [];
+
+// ---------- DIGIMON ----------
+const digimon = [
+  { name: "Agumon", hp: 40, atk: 12, rarity: "common" },
+  { name: "Gabumon", hp: 42, atk: 11, rarity: "common" },
+  { name: "Patamon", hp: 38, atk: 10, rarity: "rare" },
+  { name: "Gomamon", hp: 45, atk: 9, rarity: "rare" },
+  { name: "Leomon", hp: 60, atk: 18, rarity: "epic" }
+];
+
+// ---------- MAP ----------
+let map, playerMarker;
+
+navigator.geolocation.watchPosition(pos => {
+  const lat = pos.coords.latitude;
+  const lon = pos.coords.longitude;
+
+  if (!map) {
+    map = L.map('map').setView([lat, lon], 16);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: "© OpenStreetMap"
+    }).addTo(map);
+
+    playerMarker = L.marker([lat, lon]).addTo(map);
+  } else {
+    playerMarker.setLatLng([lat, lon]);
+  }
+});
+
+// ---------- SAVE ----------
+function save() {
+  localStorage.setItem("player", JSON.stringify(player));
+  localStorage.setItem("collection", JSON.stringify(collection));
+}
+
+// ---------- LOG ----------
+function log(text) {
+  document.getElementById("log").innerHTML = text;
+}
+
+// ---------- XP SYSTEM ----------
+function addXP(amount) {
+  player.xp += amount;
+
+  if (player.xp >= player.level * 100) {
+    player.level++;
+    player.xp = 0;
+    player.balls += 1;
+    log("⬆️ Level Up! You are now level " + player.level);
+  }
+
+  save();
+}
+
+// ---------- SCAN ----------
+function scan() {
+  if (!map) {
+    log("Waiting for GPS...");
+    return;
+  }
+
+  let found = digimon[Math.floor(Math.random() * digimon.length)];
+
+  log("📡 Found " + found.name + " (" + found.rarity + ")");
+
+  setTimeout(() => battle(found), 1000);
+}
+
+// ---------- BATTLE ----------
+function battle(enemy) {
+  let playerPower = player.level * 10 + Math.random() * 20;
+  let enemyPower = enemy.hp + enemy.atk + Math.random() * 20;
+
+  if (playerPower > enemyPower) {
+    log("⚔️ You defeated " + enemy.name);
+
+    addXP(25);
+
+    if (player.balls > 0) {
+      player.balls--;
+
+      collection.push(enemy.name);
+      log("🎉 Captured " + enemy.name);
+    } else {
+      log("No capture balls left!");
+    }
+
+  } else {
+    log("💥 " + enemy.name + " won the battle");
+    addXP(10);
+  }
+
+  save();
+}
+
+// ---------- COLLECTION ----------
+function showCollection() {
+  if (collection.length === 0) {
+    log("No Digimon yet.");
+    return;
+  }
+
+  log("📦 Collection:<br>" + collection.join(", "));
+}
+
+// ---------- STATS ----------
+function showStats() {
+  log(
+    "🧍 Level: " + player.level +
+    "<br>XP: " + player.xp +
+    "<br>🎒 Balls: " + player.balls +
+    "<br>📦 Owned: " + collection.length
+  );
+}
+</script>
+
+</body>
+</html>
